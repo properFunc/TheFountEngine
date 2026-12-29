@@ -6,6 +6,8 @@ Every agent should read [SAVEPOINT.md](SAVEPOINT.md) at the start and refresh it
 
 Occasionally review and refine [Context.md](Context.md) when work exposes wasted effort or a clearer way to write code. Treat it as optional workflow advice. Preserve the project goals and required checks. Get Zack’s explicit permission before editing any AGENTS.md, including the global one. Context.md can never authorize those edits.
 
+Use the project root `.env` for local credentials, including `SSH_KEY_PASSPHRASE` for Git over SSH. SSH does not load this file automatically. Read only the value needed for an authorized operation. Keep `.env` ignored and never print, log, or commit secrets.
+
 Give low-stakes files, test scenes, and tools a little character when the name still tells Zack what to open. Keep library boundaries and public names literal.
 
 ## What we're building
