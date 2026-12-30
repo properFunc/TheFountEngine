@@ -1,0 +1,20 @@
+package transforms_data
+
+import common_data "../../common/data"
+
+// Caller supplies a unit direction for the local X axis
+Rigid2 :: struct(Scalar: typeid) {
+	x, y: Scalar,
+	angle_x, angle_y: Scalar,
+}
+
+Rigid2_16 :: #soa[]Rigid2(common_data.Q16)
+Rigid2_32 :: #soa[]Rigid2(common_data.Q32)
+
+// 24 bytes per pose with independent position and direction scales
+Rigid2_Mixed :: struct {
+	x, y: common_data.Q32,
+	angle_x, angle_y: common_data.Q16,
+}
+
+Rigid2_Mixed_Batch :: #soa[]Rigid2_Mixed
