@@ -20,6 +20,9 @@ Zack leads the game design and overall architecture. Help him reason across the 
 
 ## Keep the pipeline readable
 
+- Prefer names that tell callers what they gain and what the operation does. Read the call in context. For example, `reserve_draws` tells the caller what space they get and that they must fill it. Keep names short, precise and idiomatic. Treat this as a preference when it improves clarity.
+- Keep aliases used only by implementation code in the file that uses them. Keep shared structs and data declarations in the data package.
+
 - Follow idiomatic Odin and the conventions of the package you're editing. Prefer concrete data, plain procedures, and linear control flow. Make reads, writes, allocations, and side effects easy to spot.
 - Start with one clear implementation. Introduce generics or compile-time machinery when real uses share a rule and the abstraction makes that rule easier to see. A little duplication can be cheaper than coupling two libraries.
 - Give each piece of mutable state a clear owner. Make allocator choice, scratch lifetimes, and cleanup visible. Keep dependencies narrow enough to test a library without booting the game.

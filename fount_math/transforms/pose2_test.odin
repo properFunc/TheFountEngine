@@ -1,6 +1,6 @@
 package transforms
 
-import common_data "../common/data"
+import common_data "fount:fount_math/common/data"
 import transforms_data "data"
 import "core:testing"
 
@@ -27,7 +27,8 @@ mixed_rotation :: proc(t: ^testing.T) {
 	b := expand_pose(transforms_data.Pose2(common_data.Q32){one, 0, transforms_data.Quarter_Turn})
 	m := compose2(a, b, .trap, .nearest_even)
 	testing.expect(t, m == transforms_data.Rigid2_Mixed{2*one, one, -65536, 0})
-	testing.expect(t, expand_pose(transforms_data.Pose2(common_data.Q16){}) == transforms_data.Rigid2(common_data.Q16){0, 0, 65536, 0})
+	result := expand_pose(transforms_data.Pose2(common_data.Q16){})
+	testing.expect(t, result == transforms_data.Rigid2(common_data.Q16){0, 0, 65536, 0})
 }
 
 @(test)
@@ -47,10 +48,13 @@ compact_pose_batch :: proc(t: ^testing.T) {
 	defer delete(poses)
 	testing.expect(t, uintptr(raw_data(poses.z)) % 64 == 0)
 	testing.expect(t, uintptr(raw_data(poses.y)) % 64 == 0)
+
 	poses[0] = {3, 4, transforms_data.Quarter_Turn}
 	poses[1] = {2, 0, 3 * transforms_data.Quarter_Turn}
 	child := compose_pose(poses[0], poses[1], .sat, .nearest_even)
 	testing.expect(t, child == transforms_data.Pose2(common_data.Q32){3, 6, 0})
+
+	// Reuse one expanded pose for both points in place
 	cache := make_soa_aligned(transforms_data.Rigid2_Mixed_Batch, 1, 64)
 	defer delete(cache)
 	cache[0] = expand_pose(child)
@@ -67,5 +71,6 @@ mixed_wide_product :: proc(t: ^testing.T) {
 	testing.expect(t, d == transforms_data.Vec2(common_data.Q16){46341, 46341})
 	m := transforms_data.Rigid2_Mixed{0, 0, d.x, d.y}
 	v := transforms_data.Vec2(common_data.Q32){max(common_data.Q32), max(common_data.Q32)}
-	testing.expect(t, transform2(m, v, .vector, .sat, .nearest_even) == transforms_data.Vec2(common_data.Q32){0, max(common_data.Q32)})
+	result := transform2(m, v, .vector, .sat, .nearest_even)
+	testing.expect(t, result == transforms_data.Vec2(common_data.Q32){0, max(common_data.Q32)})
 }

@@ -29,6 +29,7 @@ to_float :: #force_inline proc(x, y: Scalar) -> Position {
 
 pack_instances :: #force_no_inline proc(dst: []$Instance, bodies: #soa[]$State) {
 	assert(len(dst) == len(bodies))
+
 	for index in 0..<len(dst) {
 		position := to_float(bodies.x[index], bodies.y[index])
 		when Instance == Compact_Instance {
@@ -47,6 +48,8 @@ pack_instances :: #force_no_inline proc(dst: []$Instance, bodies: #soa[]$State) 
 }
 
 check_instances :: proc(data: []$Instance, orbits: #soa[]Orbit, frame: int) {
+	assert(len(data) == len(orbits))
+
 	for record, index in data {
 		orbit := orbits[index]
 		angle := Angle(int(orbit.initial) + frame*int(orbit.velocity))
@@ -72,11 +75,13 @@ measure_instances :: proc($Batch, $Instance: typeid, name: string, orbits: #soa[
 	defer delete(bodies)
 	data := make_aligned([]Instance, count, 64)
 	defer delete(data)
+
 	reset(bodies, orbits)
 	for _ in 0..<warmup_frames {
 		advance(bodies, orbits)
 		pack_instances(data, bodies)
 	}
+
 	reset(bodies, orbits)
 	update, pack: [frames]time.Duration
 	for frame in 0..<frames {
@@ -87,6 +92,7 @@ measure_instances :: proc($Batch, $Instance: typeid, name: string, orbits: #soa[
 		pack[frame] = time.tick_since(updated)
 		update[frame] = time.tick_diff(start, updated)
 	}
+
 	check_instances(data, orbits, frames)
 	for frame in 0..<frames {
 		fmt.printf("%s,%d,%d,%d,%d\n", name, frame+1, size_of(Instance), i64(update[frame]), i64(pack[frame]))
@@ -95,6 +101,8 @@ measure_instances :: proc($Batch, $Instance: typeid, name: string, orbits: #soa[
 
 benchmark_instances :: proc(orbits: #soa[]Orbit) {
 	fmt.println("source,frame,bytes,update_ns,pack_ns")
+
+	// Each layout runs once in each timing slot
 	for trial in 0..<4 {
 		for slot in 0..<4 {
 			switch (trial + slot) % 4 {

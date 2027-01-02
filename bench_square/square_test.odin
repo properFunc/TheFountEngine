@@ -28,12 +28,15 @@ same_square :: proc(test: ^testing.T) {
 	defer delete(rigid)
 	affine := make(#soa[]Affine, samples)
 	defer delete(affine)
+
 	fill(poses, hits, false)
 	fill(rigid, hits, false)
 	fill(affine, hits, false)
+
 	step(poses, poses, hits, .wrap, false)
 	step(rigid, rigid, hits, .wrap, false)
 	step(affine, affine, hits, .wrap, false)
+
 	for pose, index in poses {
 		body := rigid[index]
 		basis := affine[index]

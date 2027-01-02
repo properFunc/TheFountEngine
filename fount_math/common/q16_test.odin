@@ -14,12 +14,14 @@ q16_products :: proc(t: ^testing.T) {
 	testing.expect(t, mul_q16x4_wrap(a, b) == expected)
 	testing.expect(t, mul_q16x4_sat(a, b) == expected)
 	testing.expect(t, mul_q16x4_trap(a, b) == expected)
+
 	#unroll for i in 0..<4 {
-		product := common_data.Q32(i64(simd.extract(a, i)) * i64(simd.extract(b, i)))
-		testing.expect_value(t, mul_q16_wide(simd.extract(a, i), simd.extract(b, i)), product)
-		testing.expect_value(t, mul_q16_wrap(simd.extract(a, i), simd.extract(b, i)), simd.extract(expected, i))
-		testing.expect_value(t, mul_q16_sat(simd.extract(a, i), simd.extract(b, i)), simd.extract(expected, i))
-		testing.expect_value(t, mul_q16_trap(simd.extract(a, i), simd.extract(b, i)), simd.extract(expected, i))
+		x, y := simd.extract(a, i), simd.extract(b, i)
+		product := common_data.Q32(i64(x) * i64(y))
+		testing.expect_value(t, mul_q16_wide(x, y), product)
+		testing.expect_value(t, mul_q16_wrap(x, y), simd.extract(expected, i))
+		testing.expect_value(t, mul_q16_sat(x, y), simd.extract(expected, i))
+		testing.expect_value(t, mul_q16_trap(x, y), simd.extract(expected, i))
 	}
 }
 
@@ -32,9 +34,11 @@ q16_overflow :: proc(t: ^testing.T) {
 	sat := common_data.Q16x4{max(common_data.Q16), min(common_data.Q16), max(common_data.Q16), -2}
 	testing.expect(t, mul_q16x4_wrap(a, b) == wrap)
 	testing.expect(t, mul_q16x4_sat(a, b) == sat)
+
 	#unroll for i in 0..<4 {
-		testing.expect_value(t, mul_q16_wrap(simd.extract(a, i), simd.extract(b, i)), simd.extract(wrap, i))
-		testing.expect_value(t, mul_q16_sat(simd.extract(a, i), simd.extract(b, i)), simd.extract(sat, i))
+		x, y := simd.extract(a, i), simd.extract(b, i)
+		testing.expect_value(t, mul_q16_wrap(x, y), simd.extract(wrap, i))
+		testing.expect_value(t, mul_q16_sat(x, y), simd.extract(sat, i))
 	}
 }
 

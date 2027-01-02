@@ -8,6 +8,8 @@ passes :: #config(SQUARE_PASSES, 40)
 verify :: #config(VERIFY_TRAP, 0)
 
 fill :: proc(src: #soa[]$State, hits: #soa[]Hit, overflow: bool) {
+	assert(len(src) == len(hits))
+
 	for index in 0..<len(src) {
 		seed := u32(index)*2654435761 + 12345
 		z := Angle(seed >> 16)
@@ -68,9 +70,11 @@ run :: proc($Batch: typeid, name: string, $overflow: bool) {
 	hits := make_soa_aligned(#soa[]Hit, count, 64)
 	defer delete(hits)
 	fill(src, hits, overflow)
+
 	when verify != 0 {
 		fmt.println(step(dst, src, hits, .trap, false))
 	} else {
+		// Pass zero warms each policy before rotating the measurement order
 		for pass in 0..=passes {
 			for slot in 0..<3 {
 				switch (pass + slot) % 3 {

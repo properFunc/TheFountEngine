@@ -1,2 +1,6 @@
 .env
 *.[aA][sS][mM]
+
+/demos/
+/fount_android/demo/
+/fount_systems/control_loop/demo/

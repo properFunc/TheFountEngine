@@ -41,6 +41,7 @@ run :: proc($Batch: typeid, name: string, orbits: #soa[]Orbit) {
 	for _ in 0..<warmup_frames {
 		advance(bodies, orbits)
 	}
+
 	reset(bodies, orbits)
 	samples: [frames]time.Duration
 	for &sample in samples {
@@ -48,6 +49,8 @@ run :: proc($Batch: typeid, name: string, orbits: #soa[]Orbit) {
 		advance(bodies, orbits)
 		sample = time.tick_since(start)
 	}
+
+	// Replay intermediate frames outside the timed loop
 	worst_error := check_frame(bodies, orbits, frames)
 	reset(bodies, orbits)
 	for elapsed, index in samples {
@@ -66,6 +69,7 @@ main :: proc() {
 		benchmark_instances(orbits)
 		return
 	}
+
 	wraps := 0
 	for orbit in orbits {
 		final := int(orbit.initial) + frames*int(orbit.velocity)

@@ -17,6 +17,8 @@ cos_poly :: #force_inline proc "contextless" (t: $Wide) -> Wide {
 	bits :: 31 when Wide == i64 else 62
 	shift :: 15 when Wide == i64 else 30
 	one :: Wide(1 << bits)
+
+	// Evaluate the alternating factorial series in squared radians
 	p := (one + 20922789888000/2) / 20922789888000
 	p = (one + 87178291200/2) / 87178291200 - mul_trig(t, p)
 	p = (one + 479001600/2) / 479001600 - mul_trig(t, p)
@@ -34,6 +36,8 @@ sin_poly :: #force_inline proc "contextless" (x, t: $Wide) -> Wide {
 	bits :: 31 when Wide == i64 else 62
 	shift :: 15 when Wide == i64 else 30
 	one :: Wide(1 << bits)
+
+	// Evaluate the alternating factorial series in squared radians
 	p := (one + 1307674368000/2) / 1307674368000
 	p = (one + 6227020800/2) / 6227020800 - mul_trig(t, p)
 	p = (one + 39916800/2) / 39916800 - mul_trig(t, p)
@@ -48,6 +52,7 @@ sin_poly :: #force_inline proc "contextless" (x, t: $Wide) -> Wide {
 // First octant radians in Q31 or Q62, returning raw Q16 or Q32
 trig_octant :: proc "contextless" (x: $Wide, cosine: bool) -> Wide {
 	#assert(Wide == i64 || Wide == i128)
+
 	t := mul_trig(x, x)
 	if cosine {
 		return cos_poly(t)
@@ -55,12 +60,15 @@ trig_octant :: proc "contextless" (x: $Wide, cosine: bool) -> Wide {
 	return sin_poly(x, t)
 }
 
+// Both outputs share the same squared angle and fixed-point scale
 sincos_octant :: proc "contextless" (x: $Wide) -> (s, c: Wide) {
 	#assert(Wide == i64 || Wide == i128)
+
 	t := mul_trig(x, x)
 	return sin_poly(x, t), cos_poly(t)
 }
 
+// Return the signed distance from the nearest quarter turn in Q31 or Q62
 @(private)
 reduce_radians :: #force_inline proc "contextless" (radians: $Scalar, $Wide: typeid) -> (x: Wide, quadrant: int) {
 	small :: Scalar == common_data.Q16
@@ -81,6 +89,8 @@ reduce_radians :: #force_inline proc "contextless" (radians: $Scalar, $Wide: typ
 		q -= 1
 		r += quarter
 	}
+
+	// Round the magnitude before restoring the sign
 	x = (abs(r) + (1 << (guard-1))) >> guard
 	if r < 0 {
 		x = -x
@@ -97,6 +107,8 @@ sincos_radians :: proc "contextless" (radians: $Scalar) -> (s, c: Scalar) {
 	if x < 0 {
 		s = -s
 	}
+
+	// Each low bit selects a quarter or half turn
 	if q & 1 != 0 {
 		s, c = c, -s
 	}
@@ -113,6 +125,8 @@ trig_radians :: proc "contextless" (radians: $Scalar, $cosine: bool) -> Scalar {
 	when cosine {
 		q += 1
 	}
+
+	// Odd quadrants use cosine, so the residual sign only affects sine
 	use_cos := q & 1 != 0
 	value := Scalar(trig_octant(abs(x), use_cos))
 	negative := (q & 2 != 0) != (!use_cos && x < 0)

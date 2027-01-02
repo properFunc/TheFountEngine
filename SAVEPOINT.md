@@ -1,26 +1,20 @@
-# Save point — fixed-point multiplication
+# Save point
 
-Zack wants a 2D game we can sell. He leads design and architecture. Grow the engine one playable need at a time.
+[Fount’s design principle](README.md#design-principle) guides the API review. [Render scopes](README.md#render-scopes) now support zero-argument graphics subscriptions, startup replay, cached updates and typed uploads. Use `create_pipelines(&programs, {gfx, shaders[:], &specs})` at load and `draw_program` for scoped draws. Rebuild app and engine together for the renamed pipeline export and Frame layout. Scopes now include bindings, nested clips, depth, visibility queries, ordered texture transfers and stable buffer updates. Declare `upload(&stream)` before the build guard and finish with `end(pack)`, including on cached replay. Direct slices use `upload(&stream, records[:])` and `end()`. Cancel skips local work at end. The existing planner and prepared executor handle submitted work.
 
-**Verified** — Scalar, SIMD and matrix multiplication tests on Linux ARM64 with Odin dev-2026-12-nightly (0cb00f8).
+**Paused at [5.3 pipeline binding and draw execution](RECAP.md#part-5-implementation)** — Typed apps use [subscriptions](README.md#file-local-subscriptions) for startup, physics and graphics. The raw ABI stays separate. Run `adreno-run sh fount_engine/api/queue_test/run.sh` for shader reflection and GPU readbacks.
 
-**Library map** — [fount_math](fount_math/common/q32.odin) multiplies signed Q32.32 values. Exact products retain their raw value. Inexact products round to the adjacent even raw value before wrap, saturation or trap. `rounded_q32_product` exposes that result as an `i128` with 32 fractional bits. [Q16.16](fount_math/common/q16.odin) supports scalar and four-lane products with exact widening or rounding down before wrap, saturation or trap.
+[Rendering review recap](RECAP.md) — Part 5 now uses deferred rendering. The [shared glow test](fount_engine/api/queue_test/panels_test.odin) now covers opt-in instance batching. Repeated uniform pushes were expensive on software Vulkan. Packing instance records reduced both CPU recording and time through idle. Use percentages of a 90 FPS frame. The [four scopes and uniform reuse](README.md#shared-resources-and-uniforms) work in deferred graphics. The [app API](README.md#deferred-rendering) now has draw and render defaults, direct frame uploads and write_batches. Part 5.1 now includes [prepared lists](README.md#prepare-stable-passes) and typed Program camera declarations. Graphics submission reflects resource counts and checks stages. Typed draws default to three vertices or the shader declaration. [Fitted Pose2 and camera lists](README.md#fitted-sprites-and-camera-lists) use a load-time alpha outline and per-draw camera indices. Fitting scans eight bytes at a time. Pose2 chooses a quad below four projected square pixels per fan triangle at packing time. Prepared geometry stays fixed. Rebuild app, engine and SDL backend together.
 
-[Matrix multiplication](fount_math/common/matrix.odin) applies the scalar policy to every product and addition. [Q16](fount_math/common/matrix_16.odin) and [Q32](fount_math/common/matrix_32.odin) have separate implementations. Four-row Q16 wrap and saturation use SIMD. Run `odin test fount_math/common -o:speed`.
+Run Odin from the repository root with `-collection:fount="$PWD"` for cross-package imports.
 
-[2D transforms](fount_math/transforms/transform2.odin) use SoA batches and round once per output before applying overflow policy. See [hitbox_and_direction](fount_math/transforms/transform2_test.odin) for a parent and child pose applied to two points. Run `odin test fount_math/transforms -o:speed`. See [examples](README.md#2d-transforms) for compact turns, mixed precision and rounding.
+- [App and engine responsibilities](README.md#app-and-engine-responsibilities) cover existing and new code. Migrate all hardcoded app decisions out of the engine over time. One example is the top-right quit gesture in [Android polling](fount_engine/android.odin) pending an app input hook.
+- [Boot](fount_engine/main.odin) shares desktop and APK startup. Poll events during optional splash wait and normal play. Menu is an enum only. The [starter](boot/main.odin) owns an empty subscription table. Freestanding uses SDL time. Engine and demo subscription arrays grow during registration through the [SDL allocator](fount_sdl/memory/allocator.odin) and are freed at shutdown.
+- [Control loop](README.md#control-loop) runs independently of SDL. [Subscriptions](fount_systems/control_loop/subscriptions.odin) keep current and next enable bits in one byte and publish changes after graphics. Physics dispatches one fixed tick per due 90 Hz interval before update, with no per-presentation cap.
+- [SDL](README.md#sdl-window) owns the Vulkan window and GPU device. [Deferred rendering](README.md#deferred-rendering) orders graphics, transfers and compute before recording. [Typed streams](README.md#streaming-gpu-buffers) support full, count and delta uploads. [Target guide](fount_sdl/HowTo.md) covers replacement and cache invalidation.
+- [Android](README.md#android) links the launcher against `libfount.a`. Window presentation on the phone remains unverified. The default build overwrites `/sdcard/Download/FountWindow.apk`.
+- [Camera and Pose2](README.md#camera-and-pose2) use a per-frame perspective, replaceable projection, stable SoA culling and GPU unit quads. Rebuild both sides of the shared Frame ABI.
+- [Math](README.md#fixed-point-arithmetic) and [transforms](README.md#2d-transforms) use separate data packages. Transform types now live [together](fount_math/transforms/data/transform2_data.odin). Cross-platform bit identity remains unverified.
+- [Benchmarks](README.md#benchmarks) include Linux ARM64 results. GPU upload and shader execution remain unmeasured.
 
-[Angle16](fount_math/transforms/angles.odin) uses a 2 KiB read-only midpoint table and quadratic rotation for paired sine and cosine. The full-turn test checks every tick against the scalar functions and a reference checksum.
-
-**Bench notes**
-- [Orbit GPU preparation](bench_orbit/GPU.md) compares CPU packing for four instance layouts. GPU transfer and shader execution remain unmeasured.
-- [Orbit benchmark](bench_orbit/orbit.odin) — `odin run bench_orbit -o:speed` advances 200,000 inward-facing bodies around (1, 2) for ten frames after ten warmup frames. [Initial timings](bench_orbit/initial.csv) used `-define:WARMUP_FRAMES=1`. [Warmed timings](bench_orbit/frames.csv) use the default. Both CSVs report nanoseconds.
-- [Square edge forces](bench_square/README.md) compares aligned SoA Rigid2, Affine2 and Pose2 over 40 passes of one million squares. Overflowing trap timings count detections.
-- [Angle updates](bench_angles/main.odin) — `odin run bench_angles -o:speed` compares automatic and explicit SIMD. The plain loop won on Linux ARM64 with two eight-lane adds per iteration.
-- [Q32 saturation](bench_saturation/main.odin) — `odin run bench_saturation -o:speed` compares per-term saturation with signed carry tracking and final saturation. The latter preserves cancellation and changes results.
-- Sustained run with 40 batches of one million multiplies per case — `odin run bench_saturation -o:speed -define:SAT_COUNT=1000000 -define:SAT_PASSES=40`
-- [Q32 scalar benchmarks](bench_winograd/main.odin) — run `odin run bench_winograd -o:speed` for sizes 4, 6 and 8. Classical wide won on ARM64. Wide variants check i128 sums and round once per dot product, changing trap behavior. Winograd also checks Q32 input sums.
-- [Request board](REQUESTS.md) for ideas to revisit with Zack.
-- Start with [AGENTS.md](AGENTS.md). Zack likes a concrete tradeoff and the smallest check that settles it.
-- From a library folder, use `odin test .` for tests. Use `odin run .` for a runnable demo.
-- For hot loops, try `odin build . -build-mode:asm -o:speed` on the demo. Look for the package and procedure name across the emitted files.
+See [workflow notes](Context.md) and the [request board](REQUESTS.md).

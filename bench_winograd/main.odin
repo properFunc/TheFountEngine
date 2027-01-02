@@ -1,10 +1,10 @@
 package main
 
-import common_data "../fount_math/common/data"
+import common_data "fount:fount_math/common/data"
 import "base:intrinsics"
 import "core:fmt"
 import "core:time"
-import m "../fount_math/common"
+import m "fount:fount_math/common"
 
 mul :: proc{m.mul_q16_trap, m.mul_q32_trap}
 
@@ -24,14 +24,20 @@ sub :: #force_inline proc "contextless" (a, b: $Element) -> Element {
 	return x
 }
 
-classic :: #force_no_inline proc "contextless" (a, b: matrix[$Row_Count, $Column_Count]$Element) -> matrix[Row_Count, Row_Count]Element {
+classic :: #force_no_inline proc "contextless" (
+	a, b: matrix[$Row_Count, $Column_Count]$Element,
+) -> matrix[Row_Count, Row_Count]Element {
 	return m.matrix_mul_trap(a, b)
 }
 
 // Even square matrices only
 // (a + d)(b + c) - ab - cd = ac + bd before rounding
-winograd :: #force_no_inline proc "contextless" (a, b: matrix[$Row_Count, $Column_Count]$Element) -> (out: matrix[Row_Count, Row_Count]Element) {
+winograd :: #force_no_inline proc "contextless" (
+	a, b: matrix[$Row_Count, $Column_Count]$Element,
+) -> (out: matrix[Row_Count, Row_Count]Element) {
 	#assert(Column_Count == Row_Count && Row_Count % 2 == 0)
+
+	// Reuse the correction terms across every output in a row or column
 	rows, cols: [Row_Count]Element
 	for i in 0..<Row_Count {
 		for k := 0; k < Row_Count; k += 2 {
@@ -39,6 +45,7 @@ winograd :: #force_no_inline proc "contextless" (a, b: matrix[$Row_Count, $Colum
 			cols[i] = add(cols[i], mul(b[k,i], b[k+1,i]))
 		}
 	}
+
 	for col in 0..<Row_Count {
 		for row in 0..<Row_Count {
 			sum: Element
@@ -65,7 +72,9 @@ finish :: #force_inline proc "contextless" (sum: i128) -> common_data.Q32 {
 	return common_data.Q32(raw)
 }
 
-classic_wide :: #force_no_inline proc "contextless" (a, b: matrix[$Row_Count, $Column_Count]common_data.Q32) -> (out: matrix[Row_Count, Row_Count]common_data.Q32) {
+classic_wide :: #force_no_inline proc "contextless" (
+	a, b: matrix[$Row_Count, $Column_Count]common_data.Q32,
+) -> (out: matrix[Row_Count, Row_Count]common_data.Q32) {
 	#assert(Row_Count == Column_Count)
 	for col in 0..<Row_Count {
 		for row in 0..<Row_Count {
@@ -79,8 +88,12 @@ classic_wide :: #force_no_inline proc "contextless" (a, b: matrix[$Row_Count, $C
 	return
 }
 
-winograd_wide :: #force_no_inline proc "contextless" (a, b: matrix[$Row_Count, $Column_Count]common_data.Q32) -> (out: matrix[Row_Count, Row_Count]common_data.Q32) {
+winograd_wide :: #force_no_inline proc "contextless" (
+	a, b: matrix[$Row_Count, $Column_Count]common_data.Q32,
+) -> (out: matrix[Row_Count, Row_Count]common_data.Q32) {
 	#assert(Column_Count == Row_Count && Row_Count % 2 == 0)
+
+	// Reuse the correction terms across every output in a row or column
 	rows, cols: [Row_Count]i128
 	for i in 0..<Row_Count {
 		for k := 0; k < Row_Count; k += 2 {
@@ -88,6 +101,7 @@ winograd_wide :: #force_no_inline proc "contextless" (a, b: matrix[$Row_Count, $
 			cols[i] = add(cols[i], i128(b[k,i]) * i128(b[k+1,i]))
 		}
 	}
+
 	for col in 0..<Row_Count {
 		for row in 0..<Row_Count {
 			sum: i128
@@ -137,8 +151,12 @@ compare :: proc($Row_Count: int) {
 			b[i,j] = common_data.Q32((i*3+j*7)%13-6) << 32
 		}
 	}
+
+	// Integer inputs avoid intermediate rounding
 	assert(classic(a,b) == winograd(a,b))
 	assert(classic(a,b) == winograd_wide(a,b))
+
+	// Fractional inputs expose the difference between per-product and final rounding
 	for i in 0..<Row_Count {
 		for j in 0..<Row_Count {
 			a[i,j] /= 7
@@ -146,7 +164,7 @@ compare :: proc($Row_Count: int) {
 		}
 	}
 	x := a
-	old_delta, paired_delta: common_data.Q32
+	classic_delta, winograd_delta: common_data.Q32
 	for sample in 0..<256 {
 		x[sample%Row_Count,(sample/Row_Count)%Row_Count] = common_data.Q32(sample*123456789-15000000000)
 		expected := classic_wide(x,b)
@@ -155,12 +173,13 @@ compare :: proc($Row_Count: int) {
 		w := winograd(x,b)
 		for i in 0..<Row_Count {
 			for j in 0..<Row_Count {
-				old_delta = max(old_delta, abs(c[i,j]-expected[i,j]))
-				paired_delta = max(paired_delta, abs(w[i,j]-expected[i,j]))
+				classic_delta = max(classic_delta, abs(c[i,j]-expected[i,j]))
+				winograd_delta = max(winograd_delta, abs(w[i,j]-expected[i,j]))
 			}
 		}
 	}
-	fmt.println(Row_Count, "max raw delta from wide", old_delta, paired_delta)
+	fmt.println(Row_Count, "max raw delta from wide", classic_delta, winograd_delta)
+
 	for pass in 0..<8 {
 		if pass%2 == 0 {
 			measure(a,b,.Classic)

@@ -19,6 +19,7 @@ struct Vertex {
 float4 main(Vertex vertex) : SV_Position {
 #if defined(COMPACT_POSE)
     float2 axisX;
+    // The compact stream stores one turn in 65536 unsigned steps
     sincos(float(vertex.angleFlags.x) * (6.28318530718 / 65536.0), axisX.y, axisX.x);
 #else
     float2 axisX = vertex.axisX;

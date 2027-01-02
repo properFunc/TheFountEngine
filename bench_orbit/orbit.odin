@@ -1,10 +1,10 @@
 package main
 
-import transforms_data "../fount_math/transforms/data"
-import common_data "../fount_math/common/data"
+import transforms_data "fount:fount_math/transforms/data"
+import common_data "fount:fount_math/common/data"
 import "core:math"
-import fixed "../fount_math/common"
-import transforms "../fount_math/transforms"
+import fixed "fount:fount_math/common"
+import transforms "fount:fount_math/transforms"
 
 Scalar :: common_data.Q32
 Vector :: transforms_data.Vec2(Scalar)
@@ -38,6 +38,7 @@ initialize :: proc(orbits: #soa[]Orbit) {
 		sine, cosine := math.sincos(f64(index) * (2*math.PI/turns))
 		direction = {Scalar(math.round(cosine*one)), Scalar(math.round(sine*one))}
 	}
+
 	seed := u32(123456789)
 	for index in 0..<len(orbits) {
 		radius := one + Scalar(random_word(&seed))*99
@@ -63,6 +64,8 @@ place :: #force_inline proc(bodies: #soa[]$State, index: int, radius: Scalar, fa
 }
 
 reset :: proc(bodies: #soa[]$State, orbits: #soa[]Orbit) {
+	assert(len(bodies) == len(orbits))
+
 	for index in 0..<len(bodies) {
 		initial := orbits.initial[index]
 		when State == Pose {
@@ -74,6 +77,8 @@ reset :: proc(bodies: #soa[]$State, orbits: #soa[]Orbit) {
 
 advance :: #force_no_inline proc(bodies: #soa[]$State, orbits: #soa[]Orbit) {
 	assert(len(bodies) == len(orbits))
+
+	// Poses store absolute angles, expanded bases rotate by the increment
 	for index in 0..<len(bodies) {
 		step := Angle(orbits.velocity[index])
 		facing: Vector

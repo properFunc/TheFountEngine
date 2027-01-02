@@ -1,17 +1,21 @@
 package main
 
-import common_data "../fount_math/common/data"
+import common_data "fount:fount_math/common/data"
 import "base:intrinsics"
 import "core:fmt"
 import "core:time"
-import m "../fount_math/common"
+import m "fount:fount_math/common"
 
 Fixed :: common_data.Q32
 
-per_term :: #force_no_inline proc "contextless" (a: matrix[$Size,$Inner_Count]Fixed, b: matrix[Inner_Count,Size]Fixed) -> matrix[Size,Size]Fixed {
+per_term :: #force_no_inline proc "contextless" (
+	a: matrix[$Size,$Inner_Count]Fixed,
+	b: matrix[Inner_Count,Size]Fixed,
+) -> matrix[Size,Size]Fixed {
 	return m.matrix_mul_sat(a,b)
 }
 
+// Any nonzero carry puts the exact sum outside the Q32 output range
 finish :: #force_inline proc "contextless" (sum: i128, carry: i32) -> Fixed {
 	if carry > 0 {
 		return max(Fixed)
@@ -26,7 +30,10 @@ finish :: #force_inline proc "contextless" (sum: i128, carry: i32) -> Fixed {
 	return Fixed(clamp(raw, i128(min(Fixed)), i128(max(Fixed))))
 }
 
-per_dot :: #force_no_inline proc "contextless" (a: matrix[$Size,$Inner_Count]Fixed, b: matrix[Inner_Count,Size]Fixed) -> (out: matrix[Size,Size]Fixed) {
+per_dot :: #force_no_inline proc "contextless" (
+	a: matrix[$Size,$Inner_Count]Fixed,
+	b: matrix[Inner_Count,Size]Fixed,
+) -> (out: matrix[Size,Size]Fixed) {
 	for col in 0..<Size {
 		for row in 0..<Size {
 			// Exact sum = carry * 2^128 + signed low part
@@ -36,11 +43,7 @@ per_dot :: #force_no_inline proc "contextless" (a: matrix[$Size,$Inner_Count]Fix
 				product := i128(a[row,k]) * i128(b[k,col])
 				next, overflow := intrinsics.overflow_add(sum, product)
 				if overflow {
-					if product < 0 {
-						carry -= 1
-					} else {
-						carry += 1
-					}
+					carry += product < 0 ? -1 : 1
 				}
 				sum = next
 			}
@@ -56,6 +59,7 @@ check :: proc() {
 	y := matrix[3,2]Fixed{one,0,one,0,one,0}
 	assert(per_term(x,y)[0,0] == max(Fixed)-1)
 	assert(per_dot(x,y)[0,0] == max(Fixed))
+
 	lo :: min(Fixed)
 	hi :: max(Fixed)
 	a, b: matrix[8,8]Fixed
@@ -64,6 +68,7 @@ check :: proc() {
 		b[k,0] = lo
 		b[k,1] = hi
 	}
+
 	// Both orders cross a signed boundary before cancelling
 	for k in 0..<3 {
 		b[k,2], b[k+3,2] = lo, hi
@@ -117,15 +122,15 @@ compare :: proc($Size: int, stress: bool) {
 	}
 	fmt.println("N", Size, "stress", stress, "checksums in run order then per-term and per-dot ns")
 	for pass in 0..<#config(SAT_PASSES, 8) {
-		old, wide: f64
+		term_ns, dot_ns: f64
 		if pass%2 == 0 {
-			old = measure(a,b,false)
-			wide = measure(a,b,true)
+			term_ns = measure(a,b,false)
+			dot_ns = measure(a,b,true)
 		} else {
-			wide = measure(a,b,true)
-			old = measure(a,b,false)
+			dot_ns = measure(a,b,true)
+			term_ns = measure(a,b,false)
 		}
-		fmt.printf("%.1f %.1f\n", old, wide)
+		fmt.printf("%.1f %.1f\n", term_ns, dot_ns)
 	}
 }
 

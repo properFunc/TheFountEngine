@@ -55,6 +55,7 @@ mul_q16x4_trap :: proc "contextless" (a, b: common_data.Q16x4) -> common_data.Q1
 	return result
 }
 
+// Subtract selects a negative second term without negating a minimum coefficient
 // Round once after adding the offset, then apply overflow policy
 dot2_add :: proc{dot2_add_q16, dot2_add_q32}
 
@@ -82,6 +83,7 @@ dot2_add_q16 :: #force_inline proc "contextless" (
 		}
 	}
 
+	// The offset affects tie parity but leaves the fractional bits intact
 	half :: i64(1) << 15
 	remainder := sum & (2 * half - 1)
 	when rounding == .nearest_even {

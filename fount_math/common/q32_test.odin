@@ -39,7 +39,8 @@ overflow :: proc(t: ^testing.T) {
 @(test)
 dot2_add_mixed_tie :: proc(t: ^testing.T) {
 	half := common_data.Q16(1 << 15)
-	testing.expect(t, dot2_add(half, common_data.Q32(1), half, common_data.Q32(0), common_data.Q32(1), false, .trap, .nearest_even) == 2)
+	result := dot2_add(half, common_data.Q32(1), half, common_data.Q32(0), common_data.Q32(1), false, .trap, .nearest_even)
+	testing.expect(t, result == 2)
 }
 
 @(test)

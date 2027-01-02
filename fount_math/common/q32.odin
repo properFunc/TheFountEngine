@@ -6,9 +6,11 @@ import "base:intrinsics"
 // Preserve exact products and round inexact products to the adjacent even raw value
 mul_q32_sat :: proc "contextless" (a, b: common_data.Q32) -> common_data.Q32 {
 	product := i128(a) * i128(b)
+	// For odd retained values the mask carries only if discarded bits are nonzero
 	bias := u32(0) - u32((u64(product) >> 32) & 1)
 	value := product + i128(bias)
 
+	// After shifting by 32 the upper word must fit a signed 32-bit integer
 	high := i64(value >> 64)
 	if i64(i32(high)) == high {
 		return common_data.Q32(value >> 32)
@@ -45,6 +47,7 @@ dot2_add_q32 :: #force_inline proc "contextless" (
 	$rounding: common_data.Rounding,
 ) -> common_data.Q32 {
 	#assert(Coefficient == common_data.Q16 || Coefficient == common_data.Q32)
+
 	fraction_bits :: 16 when Coefficient == common_data.Q16 else 32
 
 	left := i128(coefficient_x) * i128(x)
@@ -53,6 +56,7 @@ dot2_add_q32 :: #force_inline proc "contextless" (
 		right = -right
 	}
 
+	// Mixed products leave enough headroom for an exact sum
 	sum: i128
 	overflow: bool
 	when Coefficient == common_data.Q16 {
@@ -69,6 +73,7 @@ dot2_add_q32 :: #force_inline proc "contextless" (
 		}
 	}
 
+	// The offset affects tie parity but leaves the fractional bits intact
 	half :: i128(1) << (fraction_bits - 1)
 	remainder := sum & (2 * half - 1)
 	when rounding == .nearest_even {

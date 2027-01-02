@@ -1,10 +1,10 @@
 package main
 
-import transforms_data "../fount_math/transforms/data"
-import common_data "../fount_math/common/data"
+import transforms_data "fount:fount_math/transforms/data"
+import common_data "fount:fount_math/common/data"
 import "base:intrinsics"
 import "core:math"
-import transforms "../fount_math/transforms"
+import transforms "fount:fount_math/transforms"
 
 Fixed :: common_data.Q32
 Vector :: transforms_data.Vec2(Fixed)
@@ -61,15 +61,20 @@ translate :: proc(position, delta: Fixed, $policy: Policy, $count_traps: bool, d
 	}
 }
 
+// Exact in-place steps are safe because each square reads only its own row
 step :: #force_no_inline proc(
 	dst, src: #soa[]$State, hits: #soa[]Hit,
 	$policy: Policy, $count_traps: bool,
 ) -> int {
-	assert(len(dst) == len(src) && len(src) == len(hits))
+	assert(len(dst) == len(src))
+	assert(len(src) == len(hits))
+
 	detections := 0
 	for index in 0..<len(src) {
 		body := src[index]
 		hit := hits[index]
+
+		// Rotate the lever arm into the same space as the force
 		contact := Vector{one, hit.edge_y}
 		arm: Vector
 		when State == Pose {
@@ -85,6 +90,8 @@ step :: #force_no_inline proc(
 		turn := turn_from_hit(arm, delta)
 		x := translate(body.x, delta.x, policy, count_traps, &detections)
 		y := translate(body.y, delta.y, policy, count_traps, &detections)
+
+		// Compact poses add the turn directly, expanded bases rotate their axes
 		when State == Pose {
 			dst[index] = {x, y, body.z + turn}
 		} else {

@@ -7,8 +7,7 @@ Quarter_Turn :: Angle16(16384)
 // Radians per tick with 24 guard bits above Q31 precision
 Radians_Per_Tick_Q55 :: i64(3_454_217_652_358)
 
-// Unsigned Q32 sine directional data
-// that is approximated by quadratic
+// Q32 sine and cosine at the midpoint of each 32-tick interval
 @(rodata)
 Directions := [256]struct{s, c: u32}{
 	{6588395, 4294962243},
@@ -267,5 +266,5 @@ Directions := [256]struct{s, c: u32}{
 	{3013617897, 3060204445},
 	{3022992289, 3050944393},
 	{3032338228, 3041655625},
-} // lol this is aweful
+}
 #assert(size_of(Directions) == 2048)

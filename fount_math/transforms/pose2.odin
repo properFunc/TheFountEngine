@@ -1,6 +1,6 @@
 package transforms
 
-import common_data "../common/data"
+import common_data "fount:fount_math/common/data"
 import transforms_data "data"
 
 // Expand once per changed angle for repeated point transforms
@@ -16,11 +16,13 @@ expand_pose32 :: proc "contextless" (pose: transforms_data.Pose2(common_data.Q32
 	return {pose.x, pose.y, d.x, d.y}
 }
 
+// Rotate the local offset by the parent, keeping the combined angle compact
 compose_pose :: proc "contextless" (
 	parent, local: transforms_data.Pose2($Scalar),
 	$policy: common_data.Overflow,
 	$rounding: common_data.Rounding,
 ) -> transforms_data.Pose2(Scalar) {
-	p := transform2(expand_pose(parent), transforms_data.Vec2(Scalar){local.x, local.y}, .point, policy, rounding)
+	offset := transforms_data.Vec2(Scalar){local.x, local.y}
+	p := transform2(expand_pose(parent), offset, .point, policy, rounding)
 	return {p.x, p.y, parent.z + local.z}
 }

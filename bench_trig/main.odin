@@ -2,10 +2,10 @@ package main
 
 import "core:fmt"
 import "core:time"
-import "../fount_math/common"
-import common_data "../fount_math/common/data"
-import "../fount_math/transforms"
-import transforms_data "../fount_math/transforms/data"
+import "fount:fount_math/common"
+import common_data "fount:fount_math/common/data"
+import "fount:fount_math/transforms"
+import transforms_data "fount:fount_math/transforms/data"
 
 Count :: 16387
 Repeats :: 64
@@ -29,11 +29,13 @@ measure :: proc($Input, $Output: typeid, bits: uint) {
 	defer free(src)
 	defer free(s)
 	defer free(c)
+
 	state := u64(1)
 	for &a in src^ {
 		state = state*6364136223846793005 + 1
 		a = Input(i64(state) >> (64-bits))
 	}
+
 	batch(src, s, c)
 	best := time.Duration(1<<62)
 	for _ in 0..<5 {
@@ -43,6 +45,7 @@ measure :: proc($Input, $Output: typeid, bits: uint) {
 		}
 		best = min(best, time.tick_since(start))
 	}
+
 	hash := u64(0)
 	for a, i in s^ {
 		hash = (hash*31 + u64(a))*31 + u64(c[i])

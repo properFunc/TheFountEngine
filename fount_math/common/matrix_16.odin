@@ -11,6 +11,7 @@ matrix_q16_sat :: proc "contextless" (
 	when Row_Count == 4 {
 		return four_rows(a, b, .sat)
 	}
+
 	for col in 0..<Column_Count {
 		for k in 0..<Inner_Count {
 			for row in 0..<Row_Count {
@@ -30,6 +31,7 @@ matrix_q16_wrap :: proc "contextless" (
 	when Row_Count == 4 {
 		return four_rows(a, b, .wrap)
 	}
+
 	for col in 0..<Column_Count {
 		for k in 0..<Inner_Count {
 			for row in 0..<Row_Count {
@@ -68,6 +70,8 @@ four_rows :: proc "contextless" (
 	$policy: common_data.Overflow,
 ) -> (out: matrix[4, Column_Count]common_data.Q16) {
 	#assert(policy == .sat || policy == .wrap)
+
+	// Each lane accumulates one row of the output column
 	for col in 0..<Column_Count {
 		sum: common_data.Q16x4
 		for k in 0..<Inner_Count {
